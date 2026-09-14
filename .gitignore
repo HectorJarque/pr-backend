@@ -1,5 +1,6 @@
-```gitignore
 .idea/
+.idea
+.gradle
 *.iml
 *.iws
 *.ipr
