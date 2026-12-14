@@ -1,4 +1,4 @@
-package org.example.backend.prueba
+package org.example.backend.prueba.fotos
 
 import net.coobird.thumbnailator.Thumbnails
 import java.awt.Color
@@ -55,7 +55,7 @@ class FotoProcesador(
 
     private fun noEsImagen() = FotoInvalidaException(400, "NO_ES_UNA_IMAGEN", "El archivo no es una imagen valida.")
 
-    /** Lee formato y tamano real mirando el contenido, sin fiarse de la extension ni del tipo declarado. */
+    /** Lee formato y tamano real mirando el qr, sin fiarse de la extension ni del tipo declarado. */
     private fun leerCabecera(bytes: ByteArray): Cabecera {
         val flujo = ImageIO.createImageInputStream(ByteArrayInputStream(bytes)) ?: throw noEsImagen()
         flujo.use {

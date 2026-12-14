@@ -1,4 +1,4 @@
-package org.example.backend.prueba
+package org.example.backend.prueba.fotos
 
 import org.bson.Document
 import org.bson.types.ObjectId

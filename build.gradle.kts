@@ -32,6 +32,8 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     implementation("net.coobird:thumbnailator:0.4.21")
     implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
+    implementation("com.google.zxing:core:3.5.4")
+    implementation("com.google.zxing:javase:3.5.4")
 }
 
 kotlin {

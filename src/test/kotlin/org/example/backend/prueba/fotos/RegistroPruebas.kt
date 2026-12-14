@@ -1,4 +1,4 @@
-package org.example.backend.prueba
+package org.example.backend.prueba.fotos
 
 import java.io.File
 import java.time.LocalDateTime

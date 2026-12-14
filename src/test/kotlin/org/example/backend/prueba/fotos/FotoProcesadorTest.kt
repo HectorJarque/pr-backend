@@ -1,5 +1,8 @@
-package org.example.backend.prueba
+package org.example.backend.prueba.fotos
 
+import org.example.backend.prueba.fotos.FotoInvalidaException
+import org.example.backend.prueba.fotos.FotoProcesador
+import org.example.backend.prueba.fotos.RegistroPruebas
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
