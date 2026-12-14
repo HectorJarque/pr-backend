@@ -56,3 +56,6 @@ $RECYCLE.BIN/
 *.swp
 *.swo
 ```
+
+config/application-prueba.properties
+src/test/resources/fotos/
