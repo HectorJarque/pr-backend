@@ -5,7 +5,7 @@ import org.bson.types.ObjectId
 import org.example.backend.prueba.fotos.FotoInvalidaException
 import org.example.backend.prueba.fotos.PruebaFotosController
 import org.example.backend.prueba.fotos.RespuestaSubida
-import org.example.backend.prueba.fotos.RegistroPruebas
+import org.example.backend.prueba.RegistroPruebas
 import org.junit.jupiter.api.AfterEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest

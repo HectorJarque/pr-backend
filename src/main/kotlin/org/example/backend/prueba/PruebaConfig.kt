@@ -1,4 +1,4 @@
-package org.example.backend.prueba.fotos
+package org.example.backend.prueba
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
