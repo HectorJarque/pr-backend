@@ -20,6 +20,8 @@ application-local.properties
 application-local.yml
 application-local.yaml
 
+config/application-*.properties
+
 *.log
 logs/
 
