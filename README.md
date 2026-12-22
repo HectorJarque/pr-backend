@@ -21,6 +21,14 @@ Esqueleto generado con Spring Initializr. El desarrollo funcional empieza tras e
 
 Las variables nuevas se añaden a `.env.example` a medida que aparecen en el código.
 
+## Autorizar un correo
+
+Se hace a mano en `mongosh`, sobre la base `ordexa`, con el correo en minúsculas:
+
+```
+db.listaAutorizada.insertOne({ email: "test.user@example.com", anadidoEn: new Date() })
+```
+
 ## Comandos
 
 En Windows, `gradlew.bat` en lugar de `./gradlew`.
