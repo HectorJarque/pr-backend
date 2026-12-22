@@ -39,7 +39,7 @@ class ServicioRegistroTest {
         for (malo in listOf("sin-arroba", "a@b", "@example.com", "a b@example.com", "")) {
             val error = assertFailsWith<ErrorValidacion>(malo) { registrar(malo) }
             assertEquals(CodigosCuentas.DATOS_NO_VALIDOS, error.codigo)
-            assertEquals(listOf("correo"), error.campos)
+            assertEquals(listOf("email"), error.campos)
         }
     }
 
@@ -60,7 +60,7 @@ class ServicioRegistroTest {
     @Test
     fun `RF-01 si fallan el correo y la contrasena se indican los dos campos`() {
         val error = assertFailsWith<ErrorValidacion> { registrar("malo", "corta") }
-        assertEquals(listOf("correo", "contrasena"), error.campos)
+        assertEquals(listOf("email", "contrasena"), error.campos)
     }
 
     @Test

@@ -16,19 +16,19 @@ class IntentosLoginTest {
 
     @Test
     fun `RNF-05 con cuatro fallos todavia no hay bloqueo`() {
-        repeat(4) { intentos.registrarFallo(correo) }
+        repeat(4) { intentos.registrarIntento(correo) }
         assertEquals(0L, intentos.segundosBloqueado(correo))
     }
 
     @Test
     fun `RNF-05 al quinto fallo el correo queda bloqueado`() {
-        repeat(5) { intentos.registrarFallo(correo) }
+        repeat(5) { intentos.registrarIntento(correo) }
         assertTrue(intentos.segundosBloqueado(correo) > 0)
     }
 
     @Test
     fun `RNF-05 el bloqueo termina cuando pasa la ventana de 15 minutos`() {
-        repeat(5) { intentos.registrarFallo(correo) }
+        repeat(5) { intentos.registrarIntento(correo) }
         reloj.avanzar(Duration.ofMinutes(14))
         assertTrue(intentos.segundosBloqueado(correo) > 0)
         reloj.avanzar(Duration.ofMinutes(1))
@@ -38,22 +38,22 @@ class IntentosLoginTest {
 
     @Test
     fun `RNF-05 un fallo despues de caducar la ventana empieza la cuenta de nuevo`() {
-        repeat(4) { intentos.registrarFallo(correo) }
+        repeat(4) { intentos.registrarIntento(correo) }
         reloj.avanzar(Duration.ofMinutes(16))
-        intentos.registrarFallo(correo)
+        intentos.registrarIntento(correo)
         assertEquals(1, intentos.fallosRegistrados(correo))
     }
 
     @Test
     fun `RNF-05 un exito reinicia el contador`() {
-        repeat(4) { intentos.registrarFallo(correo) }
+        repeat(4) { intentos.registrarIntento(correo) }
         intentos.registrarExito(correo)
         assertEquals(0, intentos.fallosRegistrados(correo))
     }
 
     @Test
     fun `RNF-05 los fallos de un correo no afectan a otro`() {
-        repeat(5) { intentos.registrarFallo(correo) }
+        repeat(5) { intentos.registrarIntento(correo) }
         assertEquals(0L, intentos.segundosBloqueado("otro.test@example.com"))
     }
 
@@ -67,7 +67,7 @@ class IntentosLoginTest {
             pool.execute {
                 listos.countDown()
                 salida.await()
-                intentos.registrarFallo(correo)
+                intentos.registrarIntento(correo)
             }
         }
         assertTrue(listos.await(10, TimeUnit.SECONDS))
@@ -85,7 +85,7 @@ class IntentosLoginTest {
         repeat(5) {
             pool.execute {
                 salida.await()
-                intentos.registrarFallo(correo)
+                intentos.registrarIntento(correo)
             }
         }
         salida.countDown()
@@ -97,9 +97,9 @@ class IntentosLoginTest {
     @Test
     fun `RNF-05 las entradas caducadas se purgan cuando el mapa supera el limite`() {
         val pequeno = IntentosLogin(reloj, maxEntradas = 3)
-        repeat(3) { pequeno.registrarFallo("caduca$it@example.com") }
+        repeat(3) { pequeno.registrarIntento("caduca$it@example.com") }
         reloj.avanzar(Duration.ofMinutes(20))
-        pequeno.registrarFallo("nuevo@example.com")
+        pequeno.registrarIntento("nuevo@example.com")
         assertEquals(1, pequeno.entradasEnMemoria())
         assertEquals(1, pequeno.fallosRegistrados("nuevo@example.com"))
     }
