@@ -5,10 +5,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Cuenta los fallos de login por correo (RNF-05). Seguro entre hilos: cada cambio es una
- * operación atómica sobre el mapa. La ventana empieza en el primer fallo.
- */
+/** RNF-05: cada intento se cuenta antes de comprobar la contraseña, en una sola operación atómica. */
 class IntentosLogin(
     private val reloj: Clock,
     private val maxFallos: Int = 5,
@@ -19,12 +16,13 @@ class IntentosLogin(
 
     private val estados = ConcurrentHashMap<String, Estado>()
 
-    fun registrarFallo(correo: String) {
+    fun registrarIntento(correo: String): Long {
         val ahora = reloj.instant()
-        estados.compute(correo) { _, actual ->
+        val nuevo = estados.compute(correo) { _, actual ->
             if (actual == null || caducado(actual, ahora)) Estado(1, ahora) else actual.copy(fallos = actual.fallos + 1)
         }
         if (estados.size > maxEntradas) purgarCaducados(ahora)
+        return if (nuevo == null || nuevo.fallos <= maxFallos) 0L else segundosRestantes(nuevo, ahora)
     }
 
     fun entradasEnMemoria(): Int = estados.size
@@ -42,8 +40,11 @@ class IntentosLogin(
         val ahora = reloj.instant()
         val estado = estados[correo] ?: return 0L
         if (estado.fallos < maxFallos || caducado(estado, ahora)) return 0L
-        return maxOf(1L, Duration.between(ahora, estado.inicio.plus(ventana)).seconds)
+        return segundosRestantes(estado, ahora)
     }
+
+    private fun segundosRestantes(estado: Estado, ahora: Instant): Long =
+        maxOf(1L, Duration.between(ahora, estado.inicio.plus(ventana)).seconds)
 
     private fun caducado(estado: Estado, ahora: Instant): Boolean = ! ahora.isBefore(estado.inicio.plus(ventana))
 
