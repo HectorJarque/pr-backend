@@ -40,7 +40,10 @@ abstract class PruebaIntegracion {
     @BeforeEach
     fun prepararBase() {
         check(mongo.db.name == "ordexa_test") { "Los tests solo pueden borrar datos de ordexa_test" }
-        listOf("usuarios", "listaAutorizada", "inventarios", "membresias").forEach {
+        listOf(
+            "usuarios", "listaAutorizada", "inventarios", "membresias",
+            "objetos", "historial", "solicitudesEliminacion", "fs.files", "fs.chunks",
+        ).forEach {
             mongo.getCollection(it).deleteMany(Document())
         }
         sembrarAdmin()
