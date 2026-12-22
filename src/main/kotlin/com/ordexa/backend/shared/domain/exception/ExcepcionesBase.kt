@@ -17,3 +17,10 @@ class DemasiadasPeticiones(codigo: String, mensaje: String, val segundosEspera: 
     ExcepcionDominio(codigo, mensaje)
 
 class ErrorConfiguracion(mensaje: String) : IllegalStateException(mensaje)
+
+
+class FormatoNoAdmitido(codigo: String, mensaje: String) : ExcepcionDominio(codigo, mensaje)
+
+class CargaDemasiadoGrande(codigo: String, mensaje: String) : ExcepcionDominio(codigo, mensaje)
+
+class ServidorOcupado(codigo: String, mensaje: String) : ExcepcionDominio(codigo, mensaje)

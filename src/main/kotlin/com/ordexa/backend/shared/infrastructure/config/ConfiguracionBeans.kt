@@ -9,6 +9,7 @@ import com.ordexa.backend.accounts.application.port.outbound.RepositorioListaAut
 import com.ordexa.backend.accounts.application.port.outbound.RepositorioMembresias
 import com.ordexa.backend.accounts.application.port.outbound.RepositorioUsuarios
 import com.ordexa.backend.accounts.application.service.ServicioAprobacion
+import com.ordexa.backend.accounts.application.service.ServicioConsultaUsuario
 import com.ordexa.backend.accounts.application.service.ServicioMembresia
 import com.ordexa.backend.accounts.application.service.ServicioMiembros
 import com.ordexa.backend.accounts.application.service.ServicioMisInventarios
@@ -90,6 +91,9 @@ class ConfiguracionBeans {
 
     @Bean
     fun servicioMembresia(membresias: RepositorioMembresias) = ServicioMembresia(membresias)
+
+    @Bean
+    fun servicioConsultaUsuario(usuarios: RepositorioUsuarios) = ServicioConsultaUsuario(usuarios)
 
     @Bean
     fun servicioSemilla(

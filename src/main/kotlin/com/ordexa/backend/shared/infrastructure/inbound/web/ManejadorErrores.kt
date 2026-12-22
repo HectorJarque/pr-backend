@@ -1,6 +1,12 @@
 package com.ordexa.backend.shared.infrastructure.inbound.web
 
+import com.ordexa.backend.shared.domain.exception.CargaDemasiadoGrande
 import com.ordexa.backend.shared.domain.exception.Conflicto
+import com.ordexa.backend.shared.domain.exception.FormatoNoAdmitido
+import com.ordexa.backend.shared.domain.exception.ServidorOcupado
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
 import com.ordexa.backend.shared.domain.exception.DemasiadasPeticiones
 import com.ordexa.backend.shared.domain.exception.ErrorValidacion
 import com.ordexa.backend.shared.domain.exception.ExcepcionDominio
@@ -24,6 +30,9 @@ class ManejadorErrores {
             is NoEncontrado -> 404
             is Conflicto -> 409
             is DemasiadasPeticiones -> 429
+            is CargaDemasiadoGrande -> 413
+            is FormatoNoAdmitido -> 415
+            is ServidorOcupado -> 503
             else -> 500
         }
         val campos = if (e is ErrorValidacion) e.campos else emptyList()
@@ -35,4 +44,12 @@ class ManejadorErrores {
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun alLlegarUnCuerpoIlegible(e: HttpMessageNotReadableException): ResponseEntity<ErrorApi> =
         ResponseEntity.status(400).body(ErrorApi("CUERPO_NO_VALIDO", "El cuerpo de la petición no es válido"))
+
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun alPasarseDeTamano(e: MaxUploadSizeExceededException): ResponseEntity<ErrorApi> =
+        ResponseEntity.status(413).body(ErrorApi("FOTO_DEMASIADO_PESADA", "La foto supera los 10 MB"))
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class, MissingServletRequestPartException::class)
+    fun alLlegarUnParametroNoValido(e: Exception): ResponseEntity<ErrorApi> =
+        ResponseEntity.status(400).body(ErrorApi("DATOS_NO_VALIDOS", "La petición no es válida"))
 }
