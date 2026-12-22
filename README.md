@@ -1,293 +1,395 @@
 # Ordexa · Backend
 
-API REST de Ordexa, un sistema de inventario con un QR por objeto. Proyecto Intermodular de 2.º DAM.
-Kotlin, Spring Boot 4, Java 17 y MongoDB 8, con arquitectura hexagonal.
+API REST de Ordexa, un sistema de inventario con un código QR por objeto. Proyecto Intermodular de 2.º DAM.
+
+Kotlin, Spring Boot 4, Java 17, MongoDB 8 y arquitectura hexagonal.
+
+Índice: [Qué hace](#qué-hace) · [Requisitos](#requisitos) · [Puesta en marcha](#puesta-en-marcha) · [Recorrido](#recorrido) · [Web y Android](#conectar-la-web-y-android) · [Rutas](#rutas-de-la-api) · [Fallos](#posibles-fallos-y-soluciones) · [Comandos](#comandos-útiles)
 
 ## Qué hace
 
-- **Cuentas:** registro e inicio de sesión con token (60 minutos). Una cuenta nueva queda pendiente hasta que un Admin la aprueba, y solo si su correo está en la lista autorizada.
-- **Roles por inventario:** Admin, Editor y Lector. El servidor los comprueba en cada petición.
-- **Objetos:** crear, editar, ver, listar y buscar (sin distinguir mayúsculas ni tildes), con paginación.
-- **Fotos:** acepta JPG, PNG y WebP, las reduce y las guarda en MongoDB (GridFS).
-- **Stock:** entradas y salidas. Nunca queda en negativo.
-- **Eliminación:** no hay borrado directo. Se solicita con un motivo y un Admin la aprueba o la rechaza.
-- **Historial:** permanente, incluso de objetos eliminados.
-- **QR:** imagen con `ordexa:<uuid>`.
-- **Expositor** de solo lectura y **exportación CSV**.
-- **Concurrencia:** límite de 5 intentos de login y como mucho 2 fotos procesándose a la vez.
+1. **Cuentas.** Cualquiera se registra, pero la cuenta queda PENDIENTE. Un Admin la aprueba si el correo está en la lista autorizada.
+2. **Sesión.** El inicio de sesión devuelve un token que dura 60 minutos. Tras 5 fallos se bloquea el correo durante 15 minutos.
+3. **Roles por inventario.** Admin (todo), Editor (crear, editar, mover stock y solicitar eliminaciones) y Lector (solo ver).
+4. **Objetos.** Crear, editar, listar y buscar por nombre, categoría o UUID, sin distinguir mayúsculas ni tildes.
+5. **Fotos.** JPG, PNG o WebP de hasta 10 MB. Se reducen a 1024 px, se convierten a JPEG y se guardan en GridFS. Como mucho 2 a la vez.
+6. **Stock.** Entradas y salidas. Nunca queda en negativo, aunque lleguen peticiones a la vez.
+7. **Eliminación.** No hay borrado directo: se solicita con un motivo y un Admin aprueba o rechaza.
+8. **Historial.** Permanente, también de los objetos eliminados.
+9. **QR, expositor y exportación.** QR con `ordexa:<uuid>`, catálogo de solo lectura y CSV.
 
-## Estado
-
-| Parte | Estado |
-|---|---|
-| Backend | Funciona y tiene tests |
-| Web (Angular) | Sin pantallas todavía |
-| App Android | Sin crear |
-| Backend desplegado en el servidor | Pendiente |
-
-## Demo en un ordenador que no es el tuyo
-
-Hace falta internet la primera vez. La base de datos corre en ese mismo ordenador.
-
-### 1. Instalar
+## Requisitos
 
 | Programa | Windows | Linux (Debian o Ubuntu) |
 |---|---|---|
 | Git | git-scm.com | `sudo apt install git` |
 | JDK 17 | adoptium.net | `sudo apt install openjdk-17-jdk` |
-| Docker | Docker Desktop | `sudo apt install docker.io` |
+| Docker | Docker Desktop, abierto | `sudo apt install docker.io` |
 
-Si no se puede usar Docker, instala MongoDB Community 8 desde mongodb.com y sáltate el paso 3.
+Sin Docker se puede instalar MongoDB Community 8 (mongodb.com) y omitir el paso 2.
 
-### 2. Descargar el proyecto
+La primera compilación necesita internet.
 
-Windows y Linux:
+## Puesta en marcha
+
+Comprobación previa:
+
+```
+java -version
+git --version
+docker --version
+```
+
+Cada orden debe mostrar una versión. La de Java tiene que empezar por 17.
+
+### 1. Descargar el proyecto
 
 ```
 git clone https://github.com/HectorJarque/pr-backend.git
 cd pr-backend
 ```
 
-El resto de comandos se ejecutan dentro de esa carpeta.
+Todo lo que sigue se ejecuta dentro de esa carpeta.
 
-### 3. Arrancar MongoDB
+### 2. Arrancar MongoDB
 
-Windows y Linux (en Linux, con `sudo` delante):
+En Linux, los comandos `docker` llevan `sudo` delante.
 
 ```
 docker run -d --name ordexa-mongo -p 127.0.0.1:27017:27017 mongo:8
+docker ps
 ```
 
-Este MongoDB no tiene contraseña y solo acepta conexiones del propio ordenador. Es solo para la demo.
+Debe aparecer `ordexa-mongo` con estado `Up`. No tiene contraseña y solo acepta conexiones del propio equipo: es para pruebas y demostraciones.
 
-### 4. Crear la configuración
+### 3. Crear la configuración
 
-Solo en un ordenador nuevo
+Los comandos no sobrescriben archivos existentes. Git ignora ambos.
 
 Windows (PowerShell):
 
 ```powershell
 New-Item -ItemType Directory -Force config
+if (-not (Test-Path config/application-demo.properties)) {
 @"
 spring.mongodb.uri=mongodb://127.0.0.1:27017/ordexa
 ordexa.token.secreto=clave-solo-para-la-demo-0123456789abcdef
 ordexa.semilla.administradores[0].correo=admin.test@example.com
 ordexa.semilla.administradores[0].contrasena=contrasena-demo-1234
-"@ | Set-Content -Encoding ascii config/application-local.properties
+"@ | Set-Content -Encoding ascii config/application-demo.properties
+}
+if (-not (Test-Path config/application-test.properties)) {
 "spring.mongodb.uri=mongodb://127.0.0.1:27017/ordexa_test" | Set-Content -Encoding ascii config/application-test.properties
+}
 ```
 
 Linux:
 
 ```bash
 mkdir -p config
-cat > config/application-local.properties <<FIN
+[ -f config/application-demo.properties ] || cat > config/application-demo.properties <<FIN
 spring.mongodb.uri=mongodb://127.0.0.1:27017/ordexa
 ordexa.token.secreto=clave-solo-para-la-demo-0123456789abcdef
 ordexa.semilla.administradores[0].correo=admin.test@example.com
 ordexa.semilla.administradores[0].contrasena=contrasena-demo-1234
 FIN
-echo "spring.mongodb.uri=mongodb://127.0.0.1:27017/ordexa_test" > config/application-test.properties
+[ -f config/application-test.properties ] || echo "spring.mongodb.uri=mongodb://127.0.0.1:27017/ordexa_test" > config/application-test.properties
 ```
 
-### 5. Pasar los tests
+### 4. Pasar los tests
+
+Windows: `.\gradlew.bat test`
+
+Linux: `chmod +x gradlew` y después `./gradlew test`
+
+Debe terminar en `BUILD SUCCESSFUL`. Informe: `build/reports/tests/test/index.html`. Los tests borran los datos de la base `ordexa_test` y no tocan otras.
+
+### 5. Arrancar
 
 Windows:
 
 ```powershell
-.\gradlew.bat test
+.\gradlew.bat bootRun --args="--spring.profiles.active=demo"
 ```
 
 Linux:
 
 ```bash
-chmod +x gradlew
-./gradlew test
+./gradlew bootRun --args="--spring.profiles.active=demo"
 ```
 
-Tiene que terminar en `BUILD SUCCESSFUL`. El informe está en `build/reports/tests/test/index.html`.
+Debe aparecer `Started BackendApplication`. El porcentaje de Gradle se queda parado: es normal. Esa terminal se deja abierta y se cierra con Ctrl+C.
 
-### 6. Arrancar el backend
+## Recorrido
+
+Se ejecuta en otra terminal, dentro de la carpeta del proyecto y siempre en la misma, porque cada paso usa variables del anterior.
+
+### A. Iniciar sesión como Admin
 
 Windows:
 
-```powershell
-.\gradlew.bat bootRun --args="--spring.profiles.active=local"
-```
-
-Linux:
-
-```bash
-./gradlew bootRun --args="--spring.profiles.active=local"
-```
-
-Está listo cuando aparece `Started BackendApplication`. Deja esa terminal abierta; se para con Ctrl+C.
-
-### 7. Recorrido de la demo
-
-En **otra** terminal, dentro de la carpeta del proyecto.
-
-Windows (PowerShell):
-
-<!-- demo-powershell -->
+<!-- ps -->
 ```powershell
 $api = "http://localhost:8080"
-function Get-Token($correo, $clave) {
-    $cuerpo = @{ email = $correo; contrasena = $clave } | ConvertTo-Json
-    (Invoke-RestMethod "$api/auth/login" -Method Post -ContentType "application/json" -Body $cuerpo).token
-}
-$auth = @{ Authorization = "Bearer $(Get-Token 'admin.test@example.com' 'contrasena-demo-1234')" }
+$cuerpo = @{ email = "admin.test@example.com"; contrasena = "contrasena-demo-1234" } | ConvertTo-Json
+$token = (Invoke-RestMethod "$api/auth/login" -Method Post -ContentType "application/json" -Body $cuerpo).token
+$auth = @{ Authorization = "Bearer $token" }
 $inv = (Invoke-RestMethod "$api/mis-inventarios" -Headers $auth)[0].inventarioId
 $base = "$api/inventarios/$inv"
-function Send-Json($ruta, $datos) {
-    Invoke-RestMethod "$base/$ruta" -Method Post -Headers $auth -ContentType "application/json" -Body ($datos | ConvertTo-Json)
+function Send-Json($url, $datos) {
+    Invoke-RestMethod $url -Method Post -Headers $auth -ContentType "application/json" -Body ($datos | ConvertTo-Json)
 }
-
-$obj = Send-Json "objetos" @{ nombre = "Taladro"; cantidad = 10; precio = 49.90; iva = 21 }
-curl.exe -s -X PUT "$base/objetos/$($obj.id)/foto" -H "Authorization: $($auth.Authorization)" -F "foto=@src/test/resources/fotos/foto-movil-1.jpg;type=image/jpeg"
-Invoke-RestMethod "$base/objetos/$($obj.id)/qr" -Headers $auth -OutFile qr.png
-Send-Json "objetos/$($obj.id)/movimientos" @{ tipo = "SALIDA"; cantidad = 3 }
-Invoke-RestMethod "$base/objetos?q=taladro" -Headers $auth
-Invoke-WebRequest "$base/exportacion" -Headers $auth -OutFile inventario.csv -UseBasicParsing
-$sol = Send-Json "objetos/$($obj.id)/solicitudes-eliminacion" @{ motivo = "Averiado" }
-Send-Json "solicitudes-eliminacion/$($sol.id)/resolucion" @{ decision = "APROBAR" }
-(Invoke-RestMethod "$base/historial" -Headers $auth).elementos | Format-Table tipo, objetoNombre, cantidad, motivo, usuarioEmail
+$inv
 ```
 
 Linux:
 
-<!-- demo-bash -->
+<!-- sh -->
 ```bash
 api=http://localhost:8080
-campo() { sed -E "s/.*\"$1\":\"([^\"]+)\".*/\1/"; }
+campo() { grep -o "\"$1\":\"[^\"]*\"" | head -1 | cut -d'"' -f4; }
+enviar() { curl -s "$1" -H "$auth" -H 'Content-Type: application/json' -d "$2"; echo; }
 token=$(curl -s $api/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"admin.test@example.com","contrasena":"contrasena-demo-1234"}' | campo token)
 auth="Authorization: Bearer $token"
 inv=$(curl -s $api/mis-inventarios -H "$auth" | campo inventarioId)
 base=$api/inventarios/$inv
-enviar() { curl -s "$base/$1" -H "$auth" -H 'Content-Type: application/json' -d "$2"; echo; }
-
-obj=$(enviar objetos '{"nombre":"Taladro","cantidad":10,"precio":49.90,"iva":21}' | sed -E 's/^\{"id":"([^"]+)".*/\1/')
-curl -s -X PUT "$base/objetos/$obj/foto" -H "$auth" -F "foto=@src/test/resources/fotos/foto-movil-1.jpg;type=image/jpeg"; echo
-curl -s "$base/objetos/$obj/qr" -H "$auth" -o qr.png
-enviar "objetos/$obj/movimientos" '{"tipo":"SALIDA","cantidad":3}'
-curl -s "$base/objetos?q=taladro" -H "$auth"; echo
-curl -s "$base/exportacion" -H "$auth" -o inventario.csv
-sol=$(enviar "objetos/$obj/solicitudes-eliminacion" '{"motivo":"Averiado"}' | sed -E 's/^\{"id":"([^"]+)".*/\1/')
-enviar "solicitudes-eliminacion/$sol/resolucion" '{"decision":"APROBAR"}'
-curl -s "$base/historial" -H "$auth"; echo
+echo $inv
 ```
 
-Quedan dos archivos para enseñar: `qr.png` e `inventario.csv`.
+Debe salir: el identificador del inventario.
 
-### 8. Enseñar que un correo no autorizado no entra
-
-Sigue en la misma terminal del paso 7.
+### B. Crear un objeto, ponerle foto y sacar su QR
 
 Windows:
 
+<!-- ps -->
 ```powershell
-$nuevo = @{ email = "test.user@example.com"; contrasena = "contrasena-valida" } | ConvertTo-Json
-$cuenta = Invoke-RestMethod "$api/auth/registro" -Method Post -ContentType "application/json" -Body $nuevo
-Get-Token "test.user@example.com" "contrasena-valida"
+$obj = Send-Json "$base/objetos" @{ nombre = "Taladro"; cantidad = 10; precio = 49.90; iva = 21 }
+curl.exe -s -X PUT "$base/objetos/$($obj.id)/foto" -H "Authorization: Bearer $token" -F "foto=@src/test/resources/fotos/foto-movil-1.jpg;type=image/jpeg"
+Invoke-RestMethod "$base/objetos/$($obj.id)/qr" -Headers $auth -OutFile qr.png
 ```
 
 Linux:
 
+<!-- sh -->
 ```bash
-curl -s $api/auth/registro -H 'Content-Type: application/json' -d '{"email":"test.user@example.com","contrasena":"contrasena-valida"}'; echo
-curl -s $api/auth/login -H 'Content-Type: application/json' -d '{"email":"test.user@example.com","contrasena":"contrasena-valida"}'; echo
+obj=$(enviar $base/objetos '{"nombre":"Taladro","cantidad":10,"precio":49.90,"iva":21}' | campo id)
+curl -s -X PUT "$base/objetos/$obj/foto" -H "$auth" -F "foto=@src/test/resources/fotos/foto-movil-1.jpg;type=image/jpeg"; echo
+curl -s "$base/objetos/$obj/qr" -H "$auth" -o qr.png
 ```
 
-El inicio de sesión da error 403: la cuenta está pendiente. Para aprobarla, primero se autoriza el correo (en Linux, con `sudo`):
+Debe salir: el objeto con `"tieneFoto": true` y un archivo `qr.png`.
+
+### C. Mover stock y buscar
+
+Windows:
+
+<!-- ps -->
+```powershell
+Send-Json "$base/objetos/$($obj.id)/movimientos" @{ tipo = "SALIDA"; cantidad = 3 }
+(Invoke-RestMethod "$base/objetos?q=tala" -Headers $auth).elementos | Format-Table nombre, cantidad
+Invoke-WebRequest "$base/exportacion" -Headers $auth -OutFile inventario.csv -UseBasicParsing
+```
+
+Linux:
+
+<!-- sh -->
+```bash
+enviar $base/objetos/$obj/movimientos '{"tipo":"SALIDA","cantidad":3}'
+curl -s "$base/objetos?q=tala" -H "$auth"; echo
+curl -s "$base/exportacion" -H "$auth" -o inventario.csv
+```
+
+Debe salir: cantidad 7, la búsqueda lo encuentra y se crea `inventario.csv`.
+
+### D. Eliminar con solicitud y ver el historial
+
+Windows:
+
+<!-- ps -->
+```powershell
+$sol = Send-Json "$base/objetos/$($obj.id)/solicitudes-eliminacion" @{ motivo = "Averiado" }
+Send-Json "$base/solicitudes-eliminacion/$($sol.id)/resolucion" @{ decision = "APROBAR" }
+(Invoke-RestMethod "$base/historial" -Headers $auth).elementos | Format-Table tipo, objetoNombre, cantidad, motivo, usuarioEmail
+```
+
+Linux:
+
+<!-- sh -->
+```bash
+sol=$(enviar $base/objetos/$obj/solicitudes-eliminacion '{"motivo":"Averiado"}' | campo id)
+enviar $base/solicitudes-eliminacion/$sol/resolucion '{"decision":"APROBAR"}'
+curl -s "$base/historial" -H "$auth"; echo
+```
+
+Debe salir: la solicitud `APROBADA` y en el historial `SALIDA`, `SOLICITUD_ELIMINACION` y `ELIMINACION`.
+
+### E. Un correo sin aprobar no entra
+
+Windows:
+
+<!-- ps -->
+```powershell
+$nuevo = @{ email = "test.user@example.com"; contrasena = "contrasena-valida" } | ConvertTo-Json
+Invoke-RestMethod "$api/auth/registro" -Method Post -ContentType "application/json" -Body $nuevo
+Invoke-RestMethod "$api/auth/login" -Method Post -ContentType "application/json" -Body $nuevo
+```
+
+Linux:
+
+<!-- sh -->
+```bash
+nuevo='{"email":"test.user@example.com","contrasena":"contrasena-valida"}'
+curl -s $api/auth/registro -H 'Content-Type: application/json' -d "$nuevo"; echo
+curl -s $api/auth/login -H 'Content-Type: application/json' -d "$nuevo"; echo
+```
+
+Debe salir: la cuenta `PENDIENTE` y después un error 403 (`CUENTA_PENDIENTE`). Ese error es el resultado correcto.
+
+### F. Autorizar y aprobar la cuenta
+
+Primero se autoriza el correo en la base de datos:
 
 ```
 docker exec ordexa-mongo mongosh ordexa --eval "db.listaAutorizada.insertOne({email:'test.user@example.com', anadidoEn:new Date()})"
 ```
 
-Y luego la aprueba el Admin.
+Después la aprueba el Admin.
 
 Windows:
 
+<!-- ps -->
 ```powershell
-$datos = @{ inventarioId = $inv; rol = "LECTOR" } | ConvertTo-Json
-Invoke-RestMethod "$api/usuarios/pendientes/$($cuenta.id)/aprobacion" -Method Post -Headers $auth -ContentType "application/json" -Body $datos
+$cuenta = (Invoke-RestMethod "$api/usuarios/pendientes" -Headers $auth)[0]
+Send-Json "$api/usuarios/pendientes/$($cuenta.id)/aprobacion" @{ inventarioId = $inv; rol = "LECTOR" }
 ```
 
 Linux:
 
+<!-- sh -->
 ```bash
 id=$(curl -s $api/usuarios/pendientes -H "$auth" | campo id)
-curl -s $api/usuarios/pendientes/$id/aprobacion -H "$auth" -H 'Content-Type: application/json' -d "{\"inventarioId\":\"$inv\",\"rol\":\"LECTOR\"}"; echo
+enviar $api/usuarios/pendientes/$id/aprobacion "{\"inventarioId\":\"$inv\",\"rol\":\"LECTOR\"}"
 ```
 
-### 9. Apagar
+Debe salir: el miembro con rol `LECTOR`. A partir de ahí esa cuenta puede iniciar sesión.
+
+### Terminar
+
+Ctrl+C en la terminal del backend y:
 
 ```
 docker rm -f ordexa-mongo
 ```
 
-## Plan B: llevar el programa ya compilado
+Esto borra también los datos de la demostración.
 
-En tu ordenador, `.\gradlew.bat bootJar` genera `build/libs/backend-0.0.1-SNAPSHOT.jar`. Copiándolo a una memoria USB, en el otro ordenador solo hacen falta Java 17 y MongoDB:
+## Conectar la web y Android
 
+La web y la app están en desarrollo: estos ajustes todavía no se han probado con ellas.
+
+### Contrato común
+
+1. `POST /auth/login` con `{"email":"...","contrasena":"..."}` devuelve `{"token":"...","expiraEn":"..."}`.
+2. El resto de peticiones llevan la cabecera `Authorization: Bearer <token>`.
+3. `GET /mis-inventarios` da los inventarios y el rol; con su `inventarioId` se construyen las demás rutas.
+4. La foto y el QR también exigen la cabecera, así que se piden desde el código y no como enlace directo.
+5. Las listas devuelven `{"elementos":[],"pagina":1,"tamano":20,"total":0}`.
+6. Un token caducado devuelve 401: hay que volver a iniciar sesión.
+
+### Angular en desarrollo
+
+`proxy.conf.json` en la raíz del frontend:
+
+```json
+{
+  "/api": {
+    "target": "http://localhost:8080",
+    "secure": false,
+    "pathRewrite": { "^/api": "" }
+  }
+}
 ```
-java -jar backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
-```
 
-La carpeta `config` del paso 4 tiene que estar junto al `.jar`.
+Se arranca con `ng serve --proxy-config proxy.conf.json` y las peticiones van a `/api/...`.
 
-## Usar la base de datos de tu servidor
+### Android
 
-Abre el túnel en una terminal y déjala abierta:
+| Dónde corre la app | URL base |
+|---|---|
+| Emulador | `http://10.0.2.2:8080` |
+| Móvil en la misma wifi | `http://IP_DEL_EQUIPO:8080` |
+
+- Permiso `android.permission.INTERNET`.
+- Android bloquea HTTP: en la versión de depuración, `android:usesCleartextTraffic="true"`.
+- Con móvil real, abrir el puerto 8080 en el cortafuegos. La IP se ve con `ipconfig` (Windows) o `ip a` (Linux).
+- El QR contiene `ordexa:<uuid>`: la app extrae el UUID y llama a `GET /objetos/{uuid}`.
+
+### Servidor publicado tras Cloudflare Access
+
+La app Android añade las cabeceras `CF-Access-Client-Id` y `CF-Access-Client-Secret` de un service token. Esos valores no se suben a Git.
+
+## Base de datos remota por túnel SSH
+
+Alternativa a Docker para usar un MongoDB con autenticación en otra máquina:
 
 ```
 ssh -N -L 27018:127.0.0.1:27017 -o ServerAliveInterval=60 USUARIO@IP_DEL_SERVIDOR
 ```
 
-En los archivos de `config`, la dirección es `mongodb://USUARIO:CONTRASENA@127.0.0.1:27018/BASE?authSource=BASE`, con `ordexa` para la aplicación y `ordexa_test` para los tests. En el servidor las variables van como en `.env.example`.
+La dirección en `config` pasa a ser `mongodb://USUARIO:CONTRASENA@127.0.0.1:27018/BASE?authSource=BASE`. En el servidor la configuración llega por variables de entorno (ver `.env.example`).
 
-Los tests borran los datos de `ordexa_test`. No tocan ninguna otra base.
+## Sin compilar en el equipo de destino
 
-## Conectar la web y la app Android
+`.\gradlew.bat bootJar` genera `build/libs/backend-0.0.1-SNAPSHOT.jar`. Con ese archivo y la carpeta `config` al lado, solo hacen falta Java 17 y MongoDB:
 
-Todavía no existen, así que esto no está probado. El backend escucha en el puerto 8080.
-
-| Cliente | Dirección de la API | Pendiente |
-|---|---|---|
-| Angular en el mismo ordenador | `http://localhost:8080` mediante el proxy de desarrollo | Crear `proxy.conf.json` en el frontend |
-| Emulador de Android | `http://10.0.2.2:8080` | Permitir HTTP en la app de pruebas |
-| Móvil en la misma wifi | `http://IP_DEL_ORDENADOR:8080` | Lo anterior y abrir el puerto en el cortafuegos |
-
-Todas las rutas, salvo registro e inicio de sesión, llevan la cabecera `Authorization: Bearer <token>`.
+```
+java -jar backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
+```
 
 ## Rutas de la API
 
-| Método y ruta | Qué hace |
-|---|---|
-| `POST /auth/registro`, `POST /auth/login` | Crear cuenta e iniciar sesión |
-| `GET /mis-inventarios` | Inventarios y rol en cada uno |
-| `GET /usuarios/pendientes`, `POST /usuarios/pendientes/{id}/aprobacion` | Aprobar cuentas |
-| `GET, POST /inventarios/{inv}/miembros`, `PATCH, DELETE .../miembros/{id}` | Gestionar miembros |
-| `GET, POST /inventarios/{inv}/objetos` | Listar, buscar y crear |
-| `GET, PATCH .../objetos/{id}` | Ficha y edición |
-| `PUT, GET .../objetos/{id}/foto` | Subir y ver la foto |
-| `GET .../objetos/{id}/qr` | QR en PNG |
-| `POST .../objetos/{id}/movimientos` | Entrada o salida |
-| `POST .../objetos/{id}/solicitudes-eliminacion` | Solicitar eliminación |
-| `GET .../solicitudes-eliminacion`, `POST .../solicitudes-eliminacion/{id}/resolucion` | Ver y resolver solicitudes |
-| `GET .../historial`, `GET .../expositor`, `GET .../exportacion` | Historial, expositor y CSV |
-| `GET /objetos/{id}` | Buscar un objeto por el UUID de su QR |
+| Método y ruta | Qué hace | Quién |
+|---|---|---|
+| `POST /auth/registro`, `POST /auth/login` | Crear cuenta, iniciar sesión | Cualquiera |
+| `GET /mis-inventarios` | Inventarios y rol | Con sesión |
+| `GET /usuarios/pendientes`, `POST .../{id}/aprobacion` | Aprobar cuentas | Admin |
+| `GET, POST /inventarios/{inv}/miembros`, `PATCH, DELETE .../{id}` | Gestionar miembros | Admin |
+| `GET /inventarios/{inv}/objetos?q=&categoria=&pagina=&tamano=` | Listar y buscar | Todos |
+| `POST .../objetos`, `PATCH .../objetos/{id}` | Crear y editar | Admin, Editor |
+| `PUT .../objetos/{id}/foto` (campo `foto`) | Subir foto | Admin, Editor |
+| `GET .../objetos/{id}`, `.../foto`, `.../qr` | Ficha, foto y QR | Todos |
+| `POST .../objetos/{id}/movimientos` | Entrada o salida | Admin, Editor |
+| `POST .../objetos/{id}/solicitudes-eliminacion` | Solicitar eliminación | Admin, Editor |
+| `GET .../solicitudes-eliminacion` | Ver solicitudes | Admin, Editor |
+| `POST .../solicitudes-eliminacion/{id}/resolucion` | Aprobar o rechazar | Admin |
+| `GET .../historial`, `GET .../expositor` | Historial y catálogo | Todos |
+| `GET .../exportacion` | CSV | Admin |
+| `GET /objetos/{id}` | Buscar por el UUID del QR | Con sesión |
 
-Los errores tienen la forma `{"codigo":"...","mensaje":"...","campos":[]}`.
+## Posibles fallos y soluciones
 
-## Autorizar un correo
+| Qué pasa | Causa | Solución |
+|---|---|---|
+| `java` no se reconoce, o la versión no es 17 | JDK sin instalar o `JAVA_HOME` mal puesto | Instalar JDK 17, apuntar `JAVA_HOME` a su carpeta y abrir otra terminal |
+| `./gradlew: Permission denied` | Falta permiso en Linux | `chmod +x gradlew` |
+| `Cannot connect to the Docker daemon` | Docker no está en marcha | Abrir Docker Desktop, o `sudo systemctl start docker` |
+| `container name "/ordexa-mongo" is already in use` | El contenedor ya existe | `docker start ordexa-mongo` |
+| `port is already allocated` (27017) | Hay otro MongoDB en marcha | Usar ese y omitir el paso 2, o pararlo |
+| `Connection refused` o `Timed out` en los tests | MongoDB o el túnel parados | `docker ps`, o volver a abrir el túnel |
+| `Exception authenticating` | Usuario o contraseña incorrectos | Revisar la dirección en `config` |
+| `ORDEXA_TOKEN_SECRETO debe tener al menos 32 caracteres` | No se ha cargado la configuración | Ejecutar desde la carpeta del proyecto con `--spring.profiles.active=demo` |
+| `Port 8080 was already in use` | Puerto ocupado | Añadir `--server.port=8081` y cambiar `$api` |
+| El Admin no puede entrar (`CREDENCIALES_INCORRECTAS`) | La base ya tenía ese Admin con otra contraseña | Usar la anterior, o `docker rm -f ordexa-mongo` y repetir desde el paso 2 |
+| `CORREO_NO_AUTORIZADO` al aprobar | Falta el paso de la lista autorizada | Ejecutar la orden del apartado F |
+| `CORREO_YA_REGISTRADO` | El recorrido ya se hizo antes | Usar otro correo |
+| 401 | Token ausente o caducado | Repetir el apartado A |
+| 403 | El rol no permite la acción | Usar una cuenta con más permisos |
+| 404 en un inventario | La cuenta no es miembro | Revisar `GET /mis-inventarios` |
+| 429 `DEMASIADOS_INTENTOS` | 5 fallos de inicio de sesión | Esperar 15 minutos o reiniciar el backend |
 
-Se hace a mano en `mongosh`, sobre la base `ordexa`, con el correo en minúsculas:
-
-```
-db.listaAutorizada.insertOne({ email: "test.user@example.com", anadidoEn: new Date() })
-```
+Los errores de la aplicación tienen la forma `{"codigo":"...","mensaje":"...","campos":[]}`.
 
 ## Comandos útiles
 
@@ -297,18 +399,10 @@ En Linux, `./gradlew` en lugar de `.\gradlew.bat`.
 |---|---|
 | Compilar y pasar tests | `.\gradlew.bat build` |
 | Repetir todos los tests | `.\gradlew.bat test --rerun` |
-| Un solo grupo de tests | `.\gradlew.bat test --tests "*InventarioApiTest"` |
+| Un grupo de tests | `.\gradlew.bat test --tests "*InventarioApiTest"` |
 | Generar el `.jar` | `.\gradlew.bat bootJar` |
-| Ver si MongoDB está en marcha | `docker ps` |
-
-## Si algo falla
-
-| Mensaje | Qué hacer |
-|---|---|
-| `Connection refused` en los tests | MongoDB o el túnel no están en marcha |
-| `Exception authenticating` | Usuario o contraseña de `config` incorrectos |
-| `ORDEXA_TOKEN_SECRETO debe tener al menos 32 caracteres` | Falta el perfil `local` o su archivo |
-| `Port 8080 was already in use` | Cierra el otro programa o añade `--server.port=8081` |
+| Ver los contenedores | `docker ps -a` |
+| Entrar en la base de datos | `docker exec -it ordexa-mongo mongosh ordexa` |
 
 ## Estructura
 
@@ -316,7 +410,7 @@ En Linux, `./gradlew` en lugar de `.\gradlew.bat`.
 src/main/kotlin/com/ordexa/backend/{shared,accounts,inventory}
   domain           reglas y modelos, sin Spring
   application      casos de uso y puertos
-  infrastructure   API, MongoDB, fotos y QR
+  infrastructure   API, seguridad, MongoDB, fotos y QR
 ```
 
 ## Licencia
