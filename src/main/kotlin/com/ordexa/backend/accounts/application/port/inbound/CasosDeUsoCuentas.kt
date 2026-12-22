@@ -46,6 +46,10 @@ interface ConsultarMembresia {
     fun rolEn(usuarioId: String, inventarioId: String): Rol?
 }
 
+interface ConsultarUsuario {
+    fun correoDe(usuarioId: String): String?
+}
+
 interface SembrarAdministradores {
     fun sembrar(admins: List<AdminSemilla>): ResultadoSemilla
 }
