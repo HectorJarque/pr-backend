@@ -29,7 +29,7 @@ class ServicioSesion(
 
     override fun iniciar(comando: ComandoLogin): ResultadoSesion {
         val correo = ReglasCredenciales.normalizarCorreo(comando.correo)
-        val espera = intentos.segundosBloqueado(correo)
+        val espera = intentos.registrarIntento(correo)
         if (espera > 0) {
             throw DemasiadasPeticiones(
                 CodigosCuentas.DEMASIADOS_INTENTOS,
@@ -41,7 +41,6 @@ class ServicioSesion(
         val coincide = ReglasCredenciales.longitudAdmitida(comando.contrasena) &&
                 cifrador.coincide(comando.contrasena, usuario?.hashContrasena ?: hashFicticio)
         if (usuario == null || ! coincide) {
-            intentos.registrarFallo(correo)
             throw NoAutenticado(CodigosCuentas.CREDENCIALES_INCORRECTAS, "Credenciales incorrectas")
         }
         intentos.registrarExito(correo)

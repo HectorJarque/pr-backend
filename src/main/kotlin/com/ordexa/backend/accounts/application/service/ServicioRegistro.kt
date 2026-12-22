@@ -24,7 +24,7 @@ class ServicioRegistro(
     override fun registrar(comando: ComandoRegistro): ResultadoUsuario {
         val correo = ReglasCredenciales.normalizarCorreo(comando.correo)
         val campos = buildList {
-            if (! ReglasCredenciales.correoValido(correo)) add("correo")
+            if (! ReglasCredenciales.correoValido(correo)) add("email")
             if (! ReglasCredenciales.contrasenaValida(comando.contrasena)) add("contrasena")
         }
         if (campos.isNotEmpty()) {
