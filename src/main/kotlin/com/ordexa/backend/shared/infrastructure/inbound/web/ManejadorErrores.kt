@@ -14,6 +14,9 @@ import com.ordexa.backend.shared.domain.exception.NoAutenticado
 import com.ordexa.backend.shared.domain.exception.NoEncontrado
 import com.ordexa.backend.shared.domain.exception.SinPermiso
 import org.springframework.http.ResponseEntity
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.servlet.resource.NoResourceFoundException
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -40,6 +43,21 @@ class ManejadorErrores {
         if (e is DemasiadasPeticiones) respuesta.header("Retry-After", e.segundosEspera.toString())
         return respuesta.body(ErrorApi(e.codigo, e.message ?: "", campos))
     }
+
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun alPedirUnaRutaQueNoExiste(e: NoResourceFoundException): ResponseEntity<ErrorApi> =
+        ResponseEntity.status(404).body(ErrorApi("RUTA_NO_ENCONTRADA", "La ruta no existe"))
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun alUsarUnMetodoNoAdmitido(e: HttpRequestMethodNotSupportedException): ResponseEntity<ErrorApi> {
+        val respuesta = ResponseEntity.status(405)
+        e.supportedHttpMethods?.let { respuesta.allow(*it.toTypedArray()) }
+        return respuesta.body(ErrorApi("METODO_NO_ADMITIDO", "La ruta no admite ese método"))
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
+    fun alLlegarUnTipoDeContenidoNoAdmitido(e: HttpMediaTypeNotSupportedException): ResponseEntity<ErrorApi> =
+        ResponseEntity.status(415).body(ErrorApi("TIPO_NO_ADMITIDO", "El tipo de contenido no se admite"))
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun alLlegarUnCuerpoIlegible(e: HttpMessageNotReadableException): ResponseEntity<ErrorApi> =
