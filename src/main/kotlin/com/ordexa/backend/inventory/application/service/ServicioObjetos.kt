@@ -117,6 +117,14 @@ class ServicioObjetos(
         return objetos.buscar(inventarioId, filtro, ReglasPaginacion.crear(pagina, tamano)).mapear { it.aResultado() }
     }
 
+    override fun categorias(usuarioId: String, inventarioId: String): List<String> {
+        acceso.exigirMiembro(usuarioId, inventarioId)
+        return objetos.categorias(inventarioId)
+            .sorted()
+            .distinctBy(ReglasObjeto::normalizar)
+            .sortedBy(ReglasObjeto::normalizar)
+    }
+
     private fun validar(campos: List<String>) {
         if (campos.isNotEmpty()) {
             throw ErrorValidacion(CodigosInventario.DATOS_NO_VALIDOS, "Hay campos con datos no válidos", campos)

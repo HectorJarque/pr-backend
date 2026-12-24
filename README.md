@@ -357,6 +357,7 @@ java -jar backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo
 | `GET /usuarios/pendientes`, `POST .../{id}/aprobacion` | Aprobar cuentas | Admin |
 | `GET, POST /inventarios/{inv}/miembros`, `PATCH, DELETE .../{id}` | Gestionar miembros | Admin |
 | `GET /inventarios/{inv}/objetos?q=&categoria=&pagina=&tamano=` | Listar y buscar | Todos |
+| `GET .../categorias` | Categorías en uso, para el filtro | Todos |
 | `POST .../objetos`, `PATCH .../objetos/{id}` | Crear y editar | Admin, Editor |
 | `PUT .../objetos/{id}/foto` (campo `foto`) | Subir foto | Admin, Editor |
 | `GET .../objetos/{id}`, `.../foto`, `.../qr` | Ficha, foto y QR | Todos |

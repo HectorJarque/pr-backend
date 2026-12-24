@@ -19,6 +19,7 @@ interface GestionarObjetos {
         pagina: Int?,
         tamano: Int?,
     ): Pagina<ResultadoObjeto>
+    fun categorias(usuarioId: String, inventarioId: String): List<String>
 }
 
 interface GestionarFotos {

@@ -40,4 +40,5 @@ data class ResultadoSolicitud(
     val motivoResolucion: String?,
     val solicitadaEn: Instant,
     val resueltaEn: Instant?,
+    val solicitadaPorCorreo: String? = null,
 )

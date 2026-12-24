@@ -49,6 +49,11 @@ class RepositorioObjetosMongo(private val mongo: MongoTemplate) : RepositorioObj
         mongo.find(Query.query(Criteria.where("inventarioId").`is`(inventarioId)).with(orden), tipo)
             .map { it.aDominio() }
 
+    override fun categorias(inventarioId: String): List<String> {
+        val consulta = Query.query(Criteria.where("inventarioId").`is`(inventarioId).and("categoria").ne(null))
+        return mongo.findDistinct(consulta, "categoria", tipo, String::class.java)
+    }
+
     override fun actualizarDatos(objeto: Objeto) {
         val documento = objeto.aDocumento()
         val cambios = Update()

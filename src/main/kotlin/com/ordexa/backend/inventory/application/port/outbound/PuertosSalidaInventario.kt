@@ -22,6 +22,7 @@ interface RepositorioObjetos {
     fun buscarPorId(id: String): Objeto?
     fun buscar(inventarioId: String, filtro: FiltroObjetos, paginacion: Paginacion): Pagina<Objeto>
     fun todos(inventarioId: String): List<Objeto>
+    fun categorias(inventarioId: String): List<String>
     fun actualizarDatos(objeto: Objeto)
     fun cambiarFoto(id: String, fotoId: String): Boolean
 

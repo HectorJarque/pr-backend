@@ -151,6 +151,18 @@ class InventarioApiTest : PruebaIntegracion() {
     }
 
     @Test
+    fun `RF-21 las categorias del inventario se listan y uno ajeno da 404`() {
+        pedir(HttpMethod.POST, "$base/objetos", token, """{"nombre":"Cable","categoria":"Cables"}""")
+            .andExpect { status { isCreated() } }
+
+        pedir(HttpMethod.GET, "$base/categorias", token).andExpect {
+            status { isOk() }
+            jsonPath("$[0]") { value("Cables") }
+        }
+        pedir(HttpMethod.GET, "/inventarios/${UUID.randomUUID()}/categorias", token).andExpect { status { isNotFound() } }
+    }
+
+    @Test
     fun `RF-28 la exportacion devuelve un CSV`() {
         crear()
         pedir(HttpMethod.GET, "$base/exportacion", token).andExpect {

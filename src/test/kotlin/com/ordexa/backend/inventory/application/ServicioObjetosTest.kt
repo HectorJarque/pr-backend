@@ -27,6 +27,18 @@ class ServicioObjetosTest {
         e.servicio.editar(ComandoEditarObjeto(usuario, INVENTARIO, id, setOf(campo), nombre = nombre))
 
     @Test
+    fun `RF-21 las categorias salen ordenadas y sin repetir por mayusculas o tildes`() {
+        listOf("Tornillería", "cables", "tornilleria", null).forEach { e.crear(categoria = it) }
+
+        assertEquals(listOf("cables", "Tornillería"), e.servicio.categorias(LECTOR, INVENTARIO))
+    }
+
+    @Test
+    fun `RF-21 quien no es miembro no ve las categorias`() {
+        assertFailsWith<RuntimeException> { e.servicio.categorias("AJENO", INVENTARIO) }
+    }
+
+    @Test
     fun `RF-09 dos objetos tienen identificadores distintos`() {
         assertNotEquals(e.crear().id, e.crear().id)
     }

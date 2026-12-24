@@ -20,6 +20,15 @@ class ServicioStockYSolicitudesTest {
         e.consultaHistorial.listar(LECTOR, INVENTARIO, objetoId, null, null).elementos
 
     @Test
+    fun `RF-12 el listado de solicitudes dice el correo de quien la pidio`() {
+        e.solicitar(e.crear().id)
+
+        val lista = e.solicitudes.listar(EDITOR, INVENTARIO, null)
+
+        assertEquals("editor.test@example.com", lista.single().solicitadaPorCorreo)
+    }
+
+    @Test
     fun `RF-17 salida y entrada cambian el stock y quedan en el historial`() {
         val id = e.crear(cantidad = 10).id
         assertEquals(7, e.mover(id, "SALIDA", "3").cantidad)

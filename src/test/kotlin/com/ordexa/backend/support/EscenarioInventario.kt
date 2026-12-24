@@ -36,6 +36,8 @@ class ObjetosEnMemoria : RepositorioObjetos {
     override fun todos(inventarioId: String) =
         porId.values.filter { it.inventarioId == inventarioId }.sortedBy { it.nombreNormalizado }
 
+    override fun categorias(inventarioId: String) = todos(inventarioId).mapNotNull { it.categoria }.distinct()
+
     override fun actualizarDatos(objeto: Objeto) {
         porId[objeto.id] = objeto
     }

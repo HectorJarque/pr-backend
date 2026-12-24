@@ -60,7 +60,8 @@ class ServicioSolicitudes(
         val filtro = estado?.let { texto ->
             EstadoSolicitud.entries.firstOrNull { it.name.equals(texto, ignoreCase = true) } ?: invalido("estado")
         }
-        return solicitudes.listar(inventarioId, filtro).map { it.aResultado() }
+        return solicitudes.listar(inventarioId, filtro)
+            .map { it.aResultado().copy(solicitadaPorCorreo = acceso.correo(it.solicitadaPor)) }
     }
 
     override fun resolver(comando: ComandoResolverSolicitud): ResultadoSolicitud {

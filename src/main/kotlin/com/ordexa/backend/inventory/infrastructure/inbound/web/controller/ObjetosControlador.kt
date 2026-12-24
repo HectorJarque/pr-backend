@@ -21,6 +21,10 @@ class ObjetosControlador(private val objetos: GestionarObjetos) {
         autenticacion: Authentication,
     ) = objetos.listar(autenticacion.name, inventarioId, q, categoria, pagina, tamano)
 
+    @GetMapping("/inventarios/{inventarioId}/categorias")
+    fun categorias(@PathVariable inventarioId: String, autenticacion: Authentication) =
+        objetos.categorias(autenticacion.name, inventarioId)
+
     @PostMapping("/inventarios/{inventarioId}/objetos")
     fun crear(
         @PathVariable inventarioId: String,
